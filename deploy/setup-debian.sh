@@ -93,6 +93,14 @@ server {
         add_header Cache-Control "no-cache";
     }
 
+    # Serve markdown files in-browser instead of downloading them
+    location ~* \.md$ {
+        default_type text/plain;
+        charset utf-8;
+        add_header Content-Disposition "inline";
+        add_header Cache-Control "no-cache";
+    }
+
     location / {
         try_files \$uri \$uri/ =404;
     }

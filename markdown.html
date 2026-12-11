@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Markdown guide on Ozzy Helix's homepage.">
+  <title>Guide &middot; Ozzy Helix</title>
+  <link rel="icon" type="image/png" href="assets/moon2021.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="markdown.css">
+</head>
+<body>
+
+  <div class="construction-bar">Site Under Construction</div>
+
+  <div class="page page--wide">
+
+    <header class="header">
+      <div class="logo">
+        <img class="logo__img" src="assets/Ozzy-anime-profile-picture.svg" alt="Ozzy Helix profile picture">
+        <span class="logo__main">Ozzy<span class="logo__hl">Helix</span></span>
+        <span class="logo__tag">the one and only homepage on the web</span>
+      </div>
+      <nav class="nav">
+        <a href="index.html">Home</a>
+        <a href="timer.html">Timer</a>
+        <a href="https://github.com/OzzyHelix?tab=repositories" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://bsky.app/profile/ozzyhelix.bsky.social" target="_blank" rel="noopener">BlueSky</a>
+        <a href="https://wetdry.world/@Ozzy_Helix_" target="_blank" rel="noopener">Mastodon</a>
+      </nav>
+    </header>
+
+    <main class="panel markdown-panel">
+      <div class="markdown-header">
+        <h2 class="section__title markdown-title" id="docTitle">Guide</h2>
+        <a class="md-btn" id="rawLink" href="assets/arch_linux_installation_guide.md">View raw .md</a>
+      </div>
+
+      <p class="markdown-status" id="status">Loading document…</p>
+      <article class="markdown-body" id="content" aria-live="polite"></article>
+
+      <p class="back-link">&#8592; <a href="index.html">back to homepage</a></p>
+    </main>
+
+    <footer class="footer">
+      <p>&copy; <span id="year"></span> Ozzy Helix. Licensed under <a href="LICENSE">GPL-2.0</a>.</p>
+    </footer>
+
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"></script>
+  <script>
+    document.getElementById("year").textContent = new Date().getFullYear();
+
+    const params = new URLSearchParams(window.location.search);
+    const file = params.get("file") || "assets/arch_linux_installation_guide.md";
+    const content = document.getElementById("content");
+    const status = document.getElementById("status");
+    const rawLink = document.getElementById("rawLink");
+    const docTitle = document.getElementById("docTitle");
+
+    // Only allow local markdown files to be rendered.
+    function isAllowedMarkdownPath(path) {
+      return /^[a-zA-Z0-9._\/-]+\.md$/.test(path) && !path.includes("..") && !path.startsWith("/");
+    }
+
+    function titleFromPath(path) {
+      const name = path.split("/").pop().replace(/\.md$/i, "");
+      return name
+        .replace(/[_-]+/g, " ")
+        .replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+    }
+
+    async function loadMarkdown() {
+      if (!isAllowedMarkdownPath(file)) {
+        status.textContent = "Invalid markdown file path.";
+        status.classList.add("markdown-status--error");
+        return;
+      }
+
+      rawLink.href = file;
+      docTitle.textContent = titleFromPath(file);
+      document.title = titleFromPath(file) + " · Ozzy Helix";
+
+      try {
+        const response = await fetch(file, { cache: "no-cache" });
+        if (!response.ok) {
+          throw new Error("HTTP " + response.status);
+        }
+        const markdown = await response.text();
+        content.innerHTML = marked.parse(markdown, { gfm: true, breaks: false });
+        status.textContent = "";
+        status.hidden = true;
+
+        // If the markdown contains a top-level heading, use it as the page title.
+        const firstHeading = content.querySelector("h1");
+        if (firstHeading && firstHeading.textContent.trim()) {
+          docTitle.textContent = firstHeading.textContent.trim();
+          document.title = firstHeading.textContent.trim() + " · Ozzy Helix";
+        }
+      } catch (error) {
+        status.textContent = "Could not load the markdown file (" + error.message + ").";
+        status.classList.add("markdown-status--error");
+      }
+    }
+
+    loadMarkdown();
+  </script>
+</body>
+</html>

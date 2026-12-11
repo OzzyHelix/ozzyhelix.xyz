@@ -131,4 +131,15 @@
 .back-link {
   margin-top: 20px;
   font-size: 14px;
+  color: #777777;
+}
+
+.back-link a {
+  color: #777777;
+  text-decoration: none;
+  font-weight: bold;
+}
+
+.back-link a:hover {
+  color: #ffffff;
 }

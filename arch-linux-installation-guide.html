@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Arch Linux installation guide with full disk encryption.">
+  <title>Arch Linux Installation Guide (with Full Disk Encryption) · Ozzy Helix</title>
+  <link rel="icon" type="image/png" href="assets/moon2021.png">
+  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="markdown.css?v=13">
+</head>
+<body>
+
+  <div class="construction-bar">Site Under Construction</div>
+
+  <div class="page page--wide">
+
+    <header class="header">
+      <div class="logo">
+        <img class="logo__img" src="assets/Ozzy-anime-profile-picture.svg" alt="Ozzy Helix profile picture">
+        <span class="logo__main">Ozzy<span class="logo__hl">Helix</span></span>
+        <span class="logo__tag">the one and only homepage on the web</span>
+      </div>
+      <nav class="nav">
+        <a href="index.html">Home</a>
+        <a href="timer.html">Timer</a>
+        <a href="arch-linux-installation-guide.html">Arch FDE install guide</a>
+        <a href="https://github.com/OzzyHelix?tab=repositories" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://bsky.app/profile/ozzyhelix.bsky.social" target="_blank" rel="noopener">BlueSky</a>
+        <a href="https://wetdry.world/@Ozzy_Helix_" target="_blank" rel="noopener">Mastodon</a>
+      </nav>
+    </header>
+
+    <main class="panel markdown-panel">
+      <div class="markdown-header">
+        <div></div>
+        <a class="md-btn" href="assets/arch_linux_installation_guide.md">View raw .md</a>
+      </div>
+
+      <article class="markdown-body">
+<h1 id="arch-linux-installation-guide-with-full-disk-encryption">Arch Linux Installation Guide (with Full Disk Encryption)</h1>
+<h2 id="part-1-preparation-and-disk-partitioning">PART 1: Preparation and Disk Partitioning</h2>
+<h3 id="1-preparation">1. Preparation</h3>
+<h4 id="hardware-software-requirements">Hardware &amp; Software Requirements</h4>
+<ul>
+<li>
+<p><strong>USB Flash Drive (4GB or larger):</strong> Used as the installation medium to boot into the Arch Linux live environment.</p>
+</li>
+<li>
+<p><strong>Arch Linux ISO Image:</strong> Download the latest release from the <a href="https://www.archlinux.org/download/">Arch Linux Download Page</a>.</p>
+</li>
+</ul>
+<h4 id="creating-a-bootable-usb-drive">Creating a Bootable USB Drive</h4>
+<p>Writing the ISO directly to the USB stick makes it bootable so your computer can load the installation environment instead of your existing OS.</p>
+<ul>
+<li>
+<p><strong>On Windows:</strong> Download and run <strong>Rufus</strong>, select your USB drive and the Arch ISO, and write the image using default settings (GPT/UEFI).</p>
+</li>
+<li>
+<p><strong>On Linux:</strong> Identify your USB device name (e.g., <code>/dev/sdb</code>) using <code>lsblk</code>, then write the image directly to the block device:</p>
+</li>
+</ul>
+<pre><code>sudo dd bs=4M if=/path/to/archlinux.iso of=/dev/sdX status=progress &amp;&amp; sync
+</code></pre>
+<ul>
+<li><strong>Why <code>bs=4M</code> and <code>sync</code>?</strong> Reading/writing in 4MB chunks speeds up transfer rates, while <code>sync</code> ensures all cached data in memory is physically written to the drive before you unplug it. <em>(Note: Replace <code>sdX</code> with the drive letter, not a partition number like <code>sdX1</code>.)</em></li>
+</ul>
+<h4 id="enabling-uefi-mode-and-booting-the-usb">Enabling UEFI Mode and Booting the USB</h4>
+<p>Modern bootloaders like <code>systemd-boot</code> require <strong>UEFI (Unified Extensible Firmware Interface)</strong> rather than legacy BIOS/CSM mode.</p>
+<ol>
+<li>
+<p>Check your motherboard manual to ensure <strong>UEFI mode</strong> is enabled and <strong>Secure Boot</strong> is disabled in your firmware settings.</p>
+</li>
+<li>
+<p>Insert the USB stick, reboot, and open your boot menu using your motherboard's hotkey (commonly <code>F11</code>, <code>F12</code>, <code>F8</code>, or <code>DEL</code>), or set the USB stick as the primary boot device.</p>
+</li>
+<li>
+<p>Select <strong>“Arch Linux archiso x86_64 UEFI USB”</strong>. Once loaded, you will be dropped into a root shell prompt:</p>
+</li>
+</ol>
+<pre><code>root@archiso ~ #
+</code></pre>
+<h4 id="verifying-environment-prerequisites">Verifying Environment Prerequisites</h4>
+<p>Before partitioning or downloading packages, confirm that networking and UEFI variables are accessible:</p>
+<ul>
+<li><strong>Test Internet Connectivity:</strong> Arch installs packages directly from online repositories rather than from the USB drive.</li>
+</ul>
+<pre><code>ping -c 4 www.google.com
+</code></pre>
+<p><em>(If using Wi-Fi, connect first using <code>iwctl</code>.)</em></p>
+<ul>
+<li><strong>Verify UEFI Boot Mode:</strong> Confirms the kernel booted in UEFI mode and can communicate with motherboard NVRAM.</li>
+</ul>
+<pre><code>efivar -l
+</code></pre>
+<p><em>(If this outputs a list of EFI variables without errors, you are properly booted in UEFI mode.)</em></p>
+<h3 id="2-disk-partitioning">2. Disk Partitioning</h3>
+<h4 id="identifying-target-drives">Identifying Target Drives</h4>
+<p>List all connected storage devices and their capacities so you do not accidentally wipe the wrong drive:</p>
+<pre><code>lsblk
+</code></pre>
+<p><em>Example output:</em></p>
+<pre><code>sda 238.5GB – SSD
+sdb 931.5GB – HDD
+sdc – USB stick
+</code></pre>
+<h4 id="wiping-the-existing-partition-table">Wiping the Existing Partition Table</h4>
+<blockquote>
+<p>⚠️ <strong>Warning:</strong> This permanently destroys all partition data on the target drive.</p>
+</blockquote>
+<p>Clearing old partition metadata prevents conflicts between legacy MBR tables and modern GPT (GUID Partition Table) layouts required by UEFI:</p>
+<pre><code>gdisk /dev/sdX
+</code></pre>
+<p>Inside <code>gdisk</code>, enter the following commands sequentially:</p>
+<ul>
+<li>
+<p><code>x</code>: Enter expert mode.</p>
+</li>
+<li>
+<p><code>z</code>: Zap (destroy) the GPT and MBR data structures.</p>
+</li>
+<li>
+<p><code>y</code>: Confirm wiping GPT.</p>
+</li>
+<li>
+<p><code>y</code>: Confirm blanking MBR.</p>
+</li>
+</ul>
+<h4 id="creating-partitions-with-cgdisk">Creating Partitions with <code>cgdisk</code></h4>
+<p>Launch the terminal UI partition manager:</p>
+<pre><code>cgdisk /dev/sdX
+</code></pre>
+<ol>
+<li>
+<p><strong>EFI System Partition (ESP):</strong> Stores the bootloader (<code>systemd-boot</code>), Linux kernel images (<code>vmlinuz</code>), and initial RAM disks (<code>initramfs</code>). Because these files cannot be read by the firmware if encrypted, this partition must remain unencrypted.</p>
+<ul>
+<li>
+<p><strong>Size:</strong> <code>2048MiB</code> (2 GiB provides ample room for multiple kernels and microcode updates)</p>
+</li>
+<li>
+<p><strong>Hex Code:</strong> <code>EF00</code> (EFI System)</p>
+</li>
+<li>
+<p><strong>Name:</strong> <code>boot</code></p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>Root (<code>/</code>) and Home (<code>/home</code>) Partitions:</strong></p>
+<ul>
+<li>
+<p><strong>Root (<code>/</code>):</strong> Holds the core operating system, system libraries, and installed applications (similar to <code>C:\</code> on Windows).</p>
+</li>
+<li>
+<p><strong>Home (<code>/home</code>):</strong> Stores personal files, configurations, and user data. Keeping <code>/home</code> separate allows you to reinstall or switch Linux distributions later without wiping your personal files.</p>
+</li>
+<li>
+<p><em>Option A (Single Partition):</em> Allocate all remaining free space to one partition (<code>Hex Code: 8300</code>, <code>Name: root</code>).</p>
+</li>
+<li>
+<p><em>Option B (Separate Partitions):</em> Create a <code>120GiB</code> partition named <code>root</code> (<code>8300</code>), and allocate the remaining space to a partition named <code>home</code> (<code>8300</code>).</p>
+</li>
+</ul>
+</li>
+</ol>
+<h4 id="writing-the-partition-table">Writing the Partition Table</h4>
+<p>Select <strong>[Write] → type <code>yes</code> → [Quit]</strong>, then run <code>partprobe /dev/sdX</code> (or reboot) so the Linux kernel recognizes the new partition layout.</p>
+<h3 id="3-formatting-full-disk-encryption-luks2">3. Formatting &amp; Full Disk Encryption (LUKS2)</h3>
+<p>We use <strong>LUKS2 (Linux Unified Key Setup)</strong> to encrypt the OS partitions at the block level. While post-quantum algorithms (such as ML-KEM/Dilithium) are not yet standard in block-layer disk encryption, AES-256-XTS (512-bit key) paired with Argon2id provides strong resistance against brute-force and GPU-cracking attacks.</p>
+<ol>
+<li><strong>Format the Unencrypted EFI Boot Partition:</strong> UEFI firmware natively reads FAT32 filesystems.</li>
+</ol>
+<pre><code>mkfs.fat -F32 /dev/sda1
+</code></pre>
+<ol start="2">
+<li><strong>Encrypt the Root Partition:</strong> Replace <code>/dev/sda2</code> with your target root partition.</li>
+</ol>
+<pre><code>sudo cryptsetup luksFormat \
+ --type luks2 \
+ --cipher aes-xts-plain64 \
+ --key-size 512 \
+ --hash sha256 \
+ --pbkdf argon2id \
+ --pbkdf-memory 1048576 \
+ --pbkdf-parallel 4 \
+ --pbkdf-force-iterations 4 \
+ /dev/sda2
+</code></pre>
+<ul>
+<li><strong>Why these flags?</strong> <code>--cipher aes-xts-plain64 --key-size 512</code> uses two 256-bit AES keys for disk encryption, while <code>--pbkdf argon2id</code> uses 1 GiB of RAM (<code>1048576</code> KiB) across 4 threads to make passphrase guessing computationally expensive.</li>
+</ul>
+<ol start="3">
+<li><strong>Unlock (Open) the Encrypted Container:</strong> Maps the decrypted block device to <code>/dev/mapper/cryptroot</code>.</li>
+</ol>
+<pre><code>sudo cryptsetup open /dev/sda2 cryptroot
+</code></pre>
+<ol start="4">
+<li><strong>Format the Unlocked Volume:</strong> Creates a filesystem inside the decrypted container (you may substitute <code>btrfs</code> or <code>xfs</code> for <code>ext4</code>).</li>
+</ol>
+<pre><code>mkfs.ext4 /dev/mapper/cryptroot
+</code></pre>
+<p><em>(Optional)</em> Repeat steps 2–4 for any additional drives or a separate <code>/home</code> partition (e.g., mapping it to <code>/dev/mapper/crypthome</code>).</p>
+<h2 id="part-2-installing-arch-and-configuring-the-boot-process">PART 2: Installing Arch and Configuring the Boot Process</h2>
+<h3 id="1-mounting-partitions">1. Mounting Partitions</h3>
+<p>Mount the filesystems under <code>/mnt</code> in the exact hierarchy they will appear in the final system so <code>pacstrap</code> installs files to the correct partitions:</p>
+<pre><code># 1. Mount the decrypted root filesystem first
+mount /dev/mapper/cryptroot /mnt
+
+# 2. Create mount points for boot and home inside /mnt
+mkdir -p /mnt/boot /mnt/home
+
+# 3. Mount the unencrypted EFI boot partition
+mount /dev/sda1 /mnt/boot
+
+# 4. (Optional) Mount your separate encrypted home partition
+mount /dev/mapper/crypthome /mnt/home
+</code></pre>
+<h3 id="2-optimizing-the-pacman-mirrorlist">2. Optimizing the Pacman Mirrorlist</h3>
+<p>Ranking mirrors by download speed prevents slow transfers and timeouts during base installation:</p>
+<pre><code>cp /etc/pacman.d/mirrorlist /etc/pacman.d/mirrorlist.backup
+pacman -Sy pacman-contrib
+sed -i 's/^#Server/Server/' /etc/pacman.d/mirrorlist.backup
+rankmirrors -n 6 /etc/pacman.d/mirrorlist.backup &gt; /etc/pacman.d/mirrorlist
+</code></pre>
+<ul>
+<li><strong>Why these commands?</strong> <code>sed</code> uncomments all server URLs in the backup file, and <code>rankmirrors -n 6</code> tests their latency and writes the 6 fastest servers to your active mirrorlist.</li>
+</ul>
+<h3 id="3-installing-the-base-system">3. Installing the Base System</h3>
+<p>Install the core Linux packages into <code>/mnt</code>. We use <code>linux-zen</code> because it includes built-in PCIe ACS override patches (useful for GPU passthrough/VFIO) and desktop responsiveness tweaks out of the box:</p>
+<pre><code>pacstrap -i /mnt base base-devel nano zsh linux-zen linux-zen-headers linux-firmware zram-generator
+</code></pre>
+<ul>
+<li>
+<p><strong>Package Breakdown:</strong></p>
+</li>
+<li>
+<p><code>base</code> &amp; <code>base-devel</code>: Core system utilities and build tools (GCC, make, etc.) needed later for compiling AUR packages.</p>
+</li>
+<li>
+<p><code>linux-zen</code> &amp; <code>linux-zen-headers</code>: The Zen kernel and its C headers (required for building out-of-tree modules like NVIDIA DKMS drivers).</p>
+</li>
+<li>
+<p><code>linux-firmware</code>: Proprietary blobs required for Wi-Fi cards, GPUs, and motherboard chipsets.</p>
+</li>
+<li>
+<p><code>zram-generator</code>: Creates compressed swap space in RAM without needing an unencrypted swap partition on disk.</p>
+</li>
+</ul>
+<h3 id="4-generating-fstab-and-crypttab">4. Generating <code>fstab</code> and <code>crypttab</code></h3>
+<ul>
+<li><strong><code>/etc/fstab</code>:</strong> Tells Linux which filesystems to automatically mount at boot using persistent <strong>UUIDs</strong> (Universally Unique Identifiers) so drive letter shifts (<code>sda</code> vs <code>sdb</code>) never break booting.</li>
+</ul>
+<pre><code>genfstab -U -p /mnt &gt;&gt; /mnt/etc/fstab
+nano /mnt/etc/fstab
+</code></pre>
+<ul>
+<li><strong><code>/etc/crypttab</code>:</strong> Instructs <code>systemd</code> to unlock secondary encrypted partitions (such as <code>crypthome</code> or secondary data drives) during boot. <em>(Note: Your root partition is unlocked earlier by the initramfs, not <code>crypttab</code>.)</em></li>
+</ul>
+<pre><code># Replace /dev/sdXY with your secondary encrypted partition (e.g., /dev/sda3)
+echo &quot;crypthome UUID=$(blkid -s UUID -o value /dev/sdXY) none luks,discard,no-read-workqueue,no-write-workqueue&quot; &gt;&gt; /mnt/etc/crypttab
+cat /mnt/etc/crypttab
+</code></pre>
+<ul>
+<li><strong>Why <code>discard</code> and <code>no-*-workqueue</code>?</strong> <code>discard</code> passes TRIM commands through the encryption layer to keep SSDs fast, while <code>no-read-workqueue</code> and <code>no-write-workqueue</code> bypass kernel crypto worker queues to significantly improve NVMe/SSD I/O throughput.</li>
+</ul>
+<h3 id="5-entering-the-new-system-chroot">5. Entering the New System (<code>chroot</code>)</h3>
+<p>Change the root directory to <code>/mnt</code> so all subsequent commands execute inside your newly installed Arch system rather than the live USB:</p>
+<pre><code>arch-chroot /mnt
+</code></pre>
+<h3 id="6-localization-time-and-hostname">6. Localization, Time, and Hostname</h3>
+<ol>
+<li><strong>Language &amp; Locale:</strong> Defines character encoding (<code>UTF-8</code>) and system language.</li>
+</ol>
+<pre><code>nano /etc/locale.gen   # Uncomment en_US.UTF-8 UTF-8
+locale-gen
+echo &quot;LANG=en_US.UTF-8&quot; &gt; /etc/locale.conf
+export LANG=en_US.UTF-8
+</code></pre>
+<ol start="2">
+<li><strong>Timezone &amp; Hardware Clock:</strong> Symlinks your local timezone and sets the motherboard RTC (Real-Time Clock) to UTC, preventing time drift across dual-boots or daylight saving changes.</li>
+</ol>
+<pre><code>ln -sf /usr/share/zoneinfo/America/New_York /etc/localtime
+hwclock --systohc --utc
+</code></pre>
+<ol start="3">
+<li><strong>Hostname &amp; Periodic SSD TRIM:</strong> Names your machine on the network and enables weekly TRIM maintenance to preserve SSD lifespan and write speeds.</li>
+</ol>
+<pre><code>echo &quot;yourhostname&quot; &gt; /etc/hostname
+systemctl enable fstrim.timer
+</code></pre>
+<h3 id="7-enabling-the-multilib-repository">7. Enabling the <code>multilib</code> Repository</h3>
+<p>Required to install 32-bit libraries needed by Steam, Wine, and 32-bit NVIDIA Vulkan/OpenGL drivers:</p>
+<pre><code>nano /etc/pacman.conf
+</code></pre>
+<p>Uncomment both lines under <code>[multilib]</code>:</p>
+<pre><code>[multilib]
+Include = /etc/pacman.d/mirrorlist
+</code></pre>
+<p>Refresh the package database:</p>
+<pre><code>pacman -Sy
+</code></pre>
+<h3 id="8-configuring-mkinitcpio-for-full-disk-encryption">8. Configuring <code>mkinitcpio</code> for Full Disk Encryption</h3>
+<p>Because your root filesystem is encrypted, the early boot environment (<strong>initramfs</strong>) must load decryption tools before attempting to mount <code>/</code>.</p>
+<ol>
+<li>Install <code>cryptsetup</code> inside the chroot:</li>
+</ol>
+<pre><code>pacman -S cryptsetup
+</code></pre>
+<ol start="2">
+<li>Edit <code>/etc/mkinitcpio.conf</code> and add the <strong><code>encrypt</code></strong> hook to the <code>HOOKS=(...)</code> line <strong>before</strong> <code>filesystems</code> (and after <code>block</code>):</li>
+</ol>
+<pre><code>HOOKS=(base udev autodetect microcode modconf kms keyboard keymap consolefont block encrypt filesystems fsck)
+</code></pre>
+<p><em>(Ensure <code>keyboard</code> appears before <code>encrypt</code> so you can type your decryption passphrase at boot!)</em></p>
+<ol start="3">
+<li>Rebuild all initial RAM disk images:</li>
+</ol>
+<pre><code>mkinitcpio -P
+</code></pre>
+<h3 id="9-user-accounts-and-sudo-privileges">9. User Accounts and <code>sudo</code> Privileges</h3>
+<p>Running daily tasks as <code>root</code> is a security risk. Create a standard user and grant administrative access via the <code>wheel</code> group:</p>
+<pre><code>passwd  # Set the root password
+useradd -m -g users -G wheel,video,audio,storage -s /bin/bash yourusername
+passwd yourusername
+</code></pre>
+<p>Enable <code>sudo</code> for members of the <code>wheel</code> group using <code>visudo</code> (which validates syntax to prevent locking yourself out):</p>
+<pre><code>EDITOR=nano visudo
+# Uncomment:
+%wheel ALL=(ALL:ALL) ALL
+</code></pre>
+<h3 id="10-installing-and-configuring-systemd-boot">10. Installing and Configuring <code>systemd-boot</code></h3>
+<p>We use <code>systemd-boot</code> because it is lightweight, fast, and built directly into <code>systemd</code>.</p>
+<ol>
+<li>Mount EFI variables (if not already mounted) and install the bootloader to <code>/boot</code>:</li>
+</ol>
+<pre><code>mount -t efivarfs efivarfs /sys/firmware/efi/efivars
+bootctl install
+</code></pre>
+<ol start="2">
+<li>Create the Arch boot entry configuration:</li>
+</ol>
+<pre><code>nano /boot/loader/entries/arch.conf
+</code></pre>
+<p>Add the base kernel and initramfs paths:</p>
+<pre><code>title Arch Linux
+linux /vmlinuz-linux-zen
+initrd /initramfs-linux-zen.img
+</code></pre>
+<ol start="3">
+<li>Append the kernel boot options so the initramfs knows which encrypted partition to unlock and map to <code>/dev/mapper/cryptroot</code> <em>(replace <code>/dev/sda2</code> with your actual encrypted root partition)</em>:</li>
+</ol>
+<pre><code>echo &quot;options cryptdevice=UUID=$(blkid -s UUID -o value /dev/sda2):cryptroot root=/dev/mapper/cryptroot zswap.enabled=0 rw&quot; &gt;&gt; /boot/loader/entries/arch.conf
+</code></pre>
+<ul>
+<li><strong>Why <code>zswap.enabled=0</code>?</strong> Disables <code>zswap</code> so it does not conflict with <code>zram-generator</code>, which we installed earlier.</li>
+</ul>
+<h3 id="11-installing-cpu-microcode-updates">11. Installing CPU Microcode Updates</h3>
+<p>Microcode patches fix hardware bugs and security vulnerabilities in your processor at boot time.</p>
+<ul>
+<li><strong>For Intel CPUs:</strong></li>
+</ul>
+<pre><code>pacman -S intel-ucode
+</code></pre>
+<ul>
+<li><strong>For AMD CPUs:</strong></li>
+</ul>
+<pre><code>pacman -S amd-ucode
+</code></pre>
+<p>Edit <code>/boot/loader/entries/arch.conf</code> so the microcode image loads <strong>before</strong> the main <code>initramfs</code>:</p>
+<pre><code>title Arch Linux
+linux /vmlinuz-linux-zen
+initrd /intel-ucode.img   # Use /amd-ucode.img for AMD processors
+initrd /initramfs-linux-zen.img
+options cryptdevice=UUID=...
+</code></pre>
+<h3 id="12-enabling-networking">12. Enabling Networking</h3>
+<p>Without a network service enabled, you will lose internet access after rebooting out of the live USB:</p>
+<pre><code>pacman -S networkmanager
+systemctl enable NetworkManager.service
+</code></pre>
+<h3 id="13-installing-nvidia-drivers-rtx-20-series-and-newer">13. Installing NVIDIA Drivers (RTX 20-Series and Newer)</h3>
+<blockquote>
+<p><strong>Note:</strong> For GTX 10-series, 900-series, or older GPUs, you must use legacy drivers from the AUR (such as <code>nvidia-580xx-dkms</code> or <code>nvidia-470xx-dkms</code>); check the <a href="https://wiki.archlinux.org/title/NVIDIA">Arch Wiki NVIDIA page</a> for details.</p>
+</blockquote>
+<ol>
+<li>Install the DKMS driver (which automatically rebuilds kernel modules whenever <code>linux-zen</code> updates) along with Vulkan, OpenCL, and 32-bit gaming libraries:</li>
+</ol>
+<pre><code>pacman -S linux-zen-headers nvidia-dkms hip-runtime-nvidia lib32-nvidia-utils lib32-opencl-nvidia libva-nvidia-driver nvidia-settings nvidia-utils opencl-nvidia
+</code></pre>
+<ol start="2">
+<li>Load NVIDIA modules early in the boot process so Wayland/X11 compositors initialize cleanly without black screens:</li>
+</ol>
+<pre><code>nano /etc/mkinitcpio.conf
+</code></pre>
+<p>Update the <code>MODULES</code> line:</p>
+<pre><code>MODULES=(nvidia nvidia_modeset nvidia_uvm nvidia_drm)
+</code></pre>
+<p>Regenerate the initramfs:</p>
+<pre><code>mkinitcpio -P
+</code></pre>
+<ol start="3">
+<li>Enable DRM kernel mode setting in <code>/boot/loader/entries/arch.conf</code> by appending <code>nvidia-drm.modeset=1</code> to your <code>options</code> line:</li>
+</ol>
+<pre><code>options cryptdevice=UUID=&lt;ROOT-UUID&gt;:cryptroot root=/dev/mapper/cryptroot zswap.enabled=0 nvidia-drm.modeset=1 rw
+</code></pre>
+<p><em>(Tip: If you encrypted multiple drives using the exact same passphrase, <code>systemd-cryptsetup</code> automatically caches the passphrase during boot so you only have to type it once.)</em></p>
+<h3 id="14-exiting-and-rebooting">14. Exiting and Rebooting</h3>
+<p>Leave the chroot environment, cleanly unmount all filesystems to prevent data corruption, and reboot into your installed system:</p>
+<pre><code>exit
+umount -R /mnt
+reboot
+</code></pre>
+<p><em>(Remove the USB flash drive once the screen turns off.)</em></p>
+<h2 id="part-3-post-installation-desktop-setup">PART 3: Post-Installation &amp; Desktop Setup</h2>
+<p>Log in as your newly created user account (<code>yourusername</code>), then configure your graphical desktop environment.</p>
+<h3 id="1-input-3d-graphics-support">1. Input &amp; 3D Graphics Support</h3>
+<p>Install Synaptics touchpad drivers (for laptops) and Mesa (provides OpenGL/Vulkan utilities and fallback software rendering):</p>
+<pre><code>sudo pacman -S xf86-input-synaptics mesa
+</code></pre>
+<h3 id="2-installing-kde-plasma-sddm-and-core-apps">2. Installing KDE Plasma, SDDM, and Core Apps</h3>
+<p>Install the KDE Plasma desktop environment, the SDDM login display manager, terminal (<code>konsole</code>), build dependencies (<code>git</code>, <code>go</code>, <code>wget</code>), and a web browser:</p>
+<pre><code>sudo pacman -S plasma sddm konsole git go wget firefox-developer-edition
+sudo systemctl enable sddm.service
+</code></pre>
+<h3 id="3-fixing-nvidia-screen-tearing-x11-sessions">3. Fixing NVIDIA Screen Tearing (X11 Sessions)</h3>
+<blockquote>
+<p><strong>Note:</strong> KDE Plasma uses Wayland by default and is deprecating X11 support, so this X11-specific step may not be needed in the future.</p>
+</blockquote>
+<p>If you use KDE Plasma on X11 and experience horizontal screen tearing:</p>
+<pre><code>sudo nvidia-settings
+</code></pre>
+<p>Navigate to <strong>X Server Display Configuration → Advanced</strong>, enable <strong>Force Composition Pipeline</strong> and <strong>Force Full Composition Pipeline</strong>, and click <strong>Save to X Configuration File</strong>. <em>(Wayland sessions handle tearing prevention natively.)</em></p>
+<h3 id="4-installing-an-aur-helper-yay">4. Installing an AUR Helper (<code>yay</code>)</h3>
+<p>The <strong>Arch User Repository (AUR)</strong> hosts community-maintained build scripts (<code>PKGBUILDs</code>) for software not in the official repositories. <code>yay</code> automates downloading, compiling, and updating AUR packages:</p>
+<pre><code>wget https://aur.archlinux.org/cgit/aur.git/snapshot/yay.tar.gz
+tar -xvzf yay.tar.gz
+cd yay
+makepkg -csi
+cd ..
+rm -rf yay yay.tar.gz
+</code></pre>
+<ul>
+<li><strong>Why <code>makepkg -csi</code>?</strong> <code>-s</code> installs missing build dependencies, <code>-i</code> installs the resulting package via <code>pacman</code>, and <code>-c</code> cleans up temporary build files.</li>
+</ul>
+<h3 id="5-configuring-chaotic-aur-optional-pre-built-aur-packages">5. Configuring Chaotic-AUR (Optional Pre-Built AUR Packages)</h3>
+<p>Compiling large AUR packages (like browsers or custom kernels) from source takes significant time. <strong>Chaotic-AUR</strong> provides pre-compiled binary packages signed by trusted maintainers.</p>
+<ol>
+<li>Import and locally sign the Chaotic-AUR GPG key, then install its keyring and mirrorlist:</li>
+</ol>
+<pre><code>sudo pacman-key --recv-key 3056513887B78AEB --keyserver keyserver.ubuntu.com
+sudo pacman-key --lsign-key 3056513887B78AEB
+sudo pacman -U 'https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-keyring.pkg.tar.zst'
+sudo pacman -U 'https://cdn-mirror.chaotic.cx/chaotic-aur/chaotic-mirrorlist.pkg.tar.zst'
+</code></pre>
+<p><em>(If keys fail to import, check <a href="https://aur.chaotic.cx/docs">aur.chaotic.cx/docs</a> for updated key IDs.)</em></p>
+<ol start="2">
+<li>Add the repository to the bottom of <code>/etc/pacman.conf</code>:</li>
+</ol>
+<pre><code>[chaotic-aur]
+Include = /etc/pacman.d/chaotic-mirrorlist
+</code></pre>
+<p><em>(Optional)</em> You can now install a graphical package manager such as <code>octopi</code> via <code>sudo pacman -S octopi</code>.</p>
+<h3 id="6-hardware-video-acceleration-va-api">6. Hardware Video Acceleration (VA-API)</h3>
+<p>Offloading video decoding (YouTube, Plex, VLC) from your CPU to your GPU reduces power consumption and heat. Because codec support varies by GPU generation, follow the <a href="https://wiki.archlinux.org/title/Hardware_video_acceleration">Arch Wiki Hardware Video Acceleration Guide</a> for your specific card.</p>
+<h3 id="7-speeding-up-local-compilation-ccache-makeflags">7. Speeding Up Local Compilation (<code>ccache</code> &amp; <code>MAKEFLAGS</code>)</h3>
+<p>When building AUR packages locally, <code>ccache</code> caches previous C/C++ compilations so rebuilds finish in seconds, while <code>MAKEFLAGS</code> enables multi-core compilation.</p>
+<ol>
+<li>Install <code>ccache</code> and configure <code>/etc/makepkg.conf</code>:</li>
+</ol>
+<pre><code>sudo pacman -S ccache
+sudo nano /etc/makepkg.conf
+</code></pre>
+<p>Update the build environment and thread flags <em>(adjust <code>-j</code> to your CPU thread count + 1, and <code>-l</code> to your CPU thread count; e.g., for a 16-thread CPU)</em>:</p>
+<pre><code>BUILDENV=(!distcc color ccache check !sign)
+MAKEFLAGS=&quot;-j17 -l16&quot;
+</code></pre>
+<ol start="2">
+<li>Export the same settings in <code>~/.bashrc</code> for manual builds outside <code>makepkg</code>:</li>
+</ol>
+<pre><code>echo 'export PATH=&quot;/usr/lib/ccache/bin/:$PATH&quot;' &gt;&gt; ~/.bashrc
+echo 'export MAKEFLAGS=&quot;-j17 -l16&quot;' &gt;&gt; ~/.bashrc
+source ~/.bashrc
+</code></pre>
+<h2 id="done">Done!</h2>
+<p>Your encrypted Arch Linux installation is complete. Reboot (<code>sudo reboot</code>) to launch into the SDDM login screen and KDE Plasma.</p>
+<h3 id="references">References</h3>
+<ul>
+<li>
+<p><a href="https://wiki.archlinux.org">Arch Wiki</a></p>
+</li>
+<li>
+<p><a href="https://www.gloriouseggroll.tv/arch-linux-efi-install-guide/">GloriousEggroll's Arch Linux EFI Install Guide</a></p>
+</li>
+<li>
+<p><a href="http://www.tomshardware.com/faq/id-1860905/install-arch-linux-uefi.html">Tom’s Hardware UEFI Arch Install Guide</a></p>
+</li>
+<li>
+<p><a href="http://www.linuxveda.com/2014/06/07/arch-linux-tutorial/">LinuxVeda Arch Linux Tutorial</a></p>
+</li>
+<li>
+<p><a href="http://serverfault.com/questions/5841/how-much-swap-space-on-a-high-memory-system">ServerFault: Swap Space on High-Memory Systems</a></p>
+</li>
+</ul>
+      </article>
+
+      <p class="back-link">&#8592; <a href="index.html">back to homepage</a></p>
+    </main>
+
+    <footer class="footer">
+      <p>&copy; <span id="year"></span> Ozzy Helix. Licensed under <a href="LICENSE">GPL-2.0</a>.</p>
+    </footer>
+
+  </div>
+
+  <script>
+    document.getElementById("year").textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>

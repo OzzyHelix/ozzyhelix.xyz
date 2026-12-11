@@ -1,5 +1,6 @@
 # /etc/nginx/sites-available/ozzyhelix.xyz
-# Local NAT config for a Debian container — serves the site from /var/www/html.
+# Serves the site from /var/www/html behind a Cloudflare Tunnel (TLS terminated
+# at the edge, so this listener is plain HTTP on the origin).
 #
 # Apply with:
 #   sudo cp nginx.conf.example /etc/nginx/sites-available/ozzyhelix.xyz
@@ -14,15 +15,38 @@ server {
     root /var/www/html;
     index index.html;
 
+    # Force HTTPS for traffic proxied through Cloudflare. Keying on the explicit
+    # "http" value (not "!=") keeps direct LAN access working.
+    if ($http_x_forwarded_proto = "http") {
+        return 301 https://$host$request_uri;
+    }
+
+    # Security headers
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # Never serve dotfiles (.git, .env, ...)
+    location ~ /\. { deny all; }
+
     # Long-lived caching for static assets
     location ~* \.(css|js|svg|woff2?|png|jpg|jpeg|gif|webp|mp3|ogg|wav)$ {
         expires 30d;
         add_header Cache-Control "public, immutable";
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     }
 
     # Never cache HTML pages (index.html, timer.html, ...)
     location ~* \.html$ {
         add_header Cache-Control "no-store, no-cache, must-revalidate";
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     }
 
     # Keep the counter's state file private
@@ -42,6 +66,22 @@ server {
         default_type text/plain;
         add_header Content-Disposition "inline";
         add_header Cache-Control "no-cache";
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    }
+
+    # Serve markdown files in-browser instead of downloading them
+    location ~* \.md$ {
+        default_type text/plain;
+        charset utf-8;
+        add_header Content-Disposition "inline";
+        add_header Cache-Control "no-cache";
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     }
 
     location / {
