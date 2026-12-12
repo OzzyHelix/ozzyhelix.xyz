@@ -188,7 +188,7 @@ a:hover {
 }
 
 .stuff__body b {
-  color: #777777;
+  color: #5e5e5e;
 }
 
 .stuff__body {
@@ -203,6 +203,11 @@ a:hover {
 .links a {
   font-weight: bold;
   text-decoration: none;
+  color: #4c4a4c;
+}
+
+.links a:hover {
+  color: #ffffff;
 }
 
 .inline-btn {
@@ -241,6 +246,14 @@ a:hover {
 
 .footer p {
   margin-bottom: 4px;
+}
+
+.footer a {
+  color: #4c4a4c;
+}
+
+.footer a:hover {
+  color: #ffffff;
 }
 
 .footer__links a {

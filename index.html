@@ -6,7 +6,7 @@
   <meta name="description" content="Welcome to Ozzy Helix's homepage! Linux, VMs, VFIO, Proxmox, VRChat and more.">
   <link rel="icon" type="image/png" href="assets/moon2021.png">
   <title>Ozzy Helix's Homepage</title>
-  <link rel="stylesheet" href="styles.css?v=13">
+  <link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
 
@@ -106,7 +106,7 @@
 
     <footer class="footer">
       <div class="visitor-counter">
-        <img id="visitorCounter" src="counter.php" alt="Visitor counter" width="280" height="88">
+        <img id="visitorCounter" src="counter.php?view=1" alt="Visitor counter" width="280" height="88">
       </div>
       <p>&copy; <span id="year"></span> Ozzy Helix. Licensed under <a href="LICENSE">GPL-2.0</a>.</p>
     </footer>
@@ -118,10 +118,12 @@
 
     const counterImg = document.getElementById("visitorCounter");
     if (counterImg) {
+      // Count once per page load with a cache-busting URL, then refresh display only.
+      counterImg.src = "counter.php?inc=1&t=" + Date.now();
       const refresh = () => {
         counterImg.src = "counter.php?view=1&t=" + Date.now();
       };
-      setInterval(refresh, 5000);
+      setInterval(refresh, 30000);
     }
   </script>
 </body>
